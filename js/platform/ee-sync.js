@@ -101,6 +101,7 @@
       L.forEach(function (x) { ids[x.id] = 1; lastO[x.id] = J(x); });
       (S.oo || []).forEach(function (x) { if (x && !ids[x.id] && lastO[x.id] === undefined) L.push(x); });
       L.sort(byDate);
+      if (window.EE_BELL) EE_BELL.check(L, !!ROLE);
       if (J(L) === J(S.oo)) return;
       S.oo = L; S.orders = purchasesOf(L, UID).sort(byDate); save(); soft();
     });
@@ -252,12 +253,33 @@
         if (!(await cref.get()).exists) {
           await cref.set({ code: await lcCodeOf(x.uid), created: now, outlet: x.outlet, by: UID });
           var wr = cref.collection('tx').doc('welcome');
-          if (!(await wr.get()).exists) await wr.set({ type: 'welcome', qty: 0, pts: typeof LP_WELCOME !== 'undefined' ? LP_WELCOME : 50, outlet: x.outlet, at: now - 1, by: UID });
+          if ((typeof LP_WELCOME !== 'undefined' ? LP_WELCOME : 0) > 0 && !(await wr.get()).exists) await wr.set({ type: 'welcome', qty: 0, pts: LP_WELCOME, outlet: x.outlet, at: now - 1, by: UID });
         }
         await t.set({ type: 'order', qty: 0, amount: sign > 0 ? amt : 0, pts: sign * pts, outlet: x.outlet, receipt: x.id + (sign < 0 ? ' refund' : ''), at: now, by: UID });
         toast(sign > 0 ? '+' + pts + ' pts added to the member card' : pts + ' pts taken back from the member card');
+        if (sign > 0 && x.ref) refBonus(db, cref, x, now);
       } catch (e) { console.warn('[E+E] order points', e); toast('Points not added yet. Open the order again to retry.'); }
     });
+  }
+
+  /* invite a friend: on the friend's first collected order, both cards get the referral points (once per friend) */
+  async function refBonus(db, cref, x, now) {
+    try {
+      var R = (typeof REF_PTS === 'function' ? REF_PTS() : 15), mine = cref.collection('tx').doc('ref-joined');
+      if ((await mine.get()).exists) return;
+      var all = await cref.collection('tx').get(), orders = 0;
+      all.forEach(function (d) { var v = d.data ? d.data() : d; if (v && v.type === 'order' && v.pts > 0) orders++; });
+      if (orders > 1) return;
+      var cs = await cref.get(), myCode = ((cs.data && cs.data()) || {}).code || '';
+      if (!x.ref || x.ref === myCode) return;
+      var q = await db.collection('cards').where('code', '==', x.ref).limit(1).get();
+      if (q.empty) return;
+      var rcard = db.doc('cards/' + q.docs[0].id);
+      await mine.set({ type: 'referral', qty: 0, pts: R, outlet: x.outlet, receipt: 'Joined with ' + x.ref, at: now + 1, by: UID });
+      var rt = rcard.collection('tx').doc('ref-' + x.uid);
+      if (!(await rt.get()).exists) await rt.set({ type: 'referral', qty: 0, pts: R, outlet: x.outlet, receipt: 'Friend joined: ' + x.id, at: now + 1, by: UID });
+      toast('+' + R + ' pts to this member and the friend who invited them');
+    } catch (e) { console.warn('[E+E] referral', e); }
   }
 
   window.EE_SYNC = { pre: pre, post: post, saved: saved, flush: flush };

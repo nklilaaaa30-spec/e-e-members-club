@@ -1,4 +1,4 @@
-/* E+E Members Club · script loader (v93)
+/* E+E Members Club · script loader (v107)
    supabase mode: load the Supabase client and backend, fetch the shared data, then start the app.
    other modes: start the app at once, as before. */
 (function () {
@@ -14,11 +14,13 @@
     });
   }
   function seq(list) { return list.reduce(function (p, src) { return p.then(function () { return load(src); }); }, Promise.resolve()); }
-  var app = ['js/vendor/qrcode-generator.js', 'js/vendor/jsqr.js', 'js/app.js'];
-  function started() { if (document.readyState === 'complete') window.dispatchEvent(new Event('load')); }
+  var app = ['js/vendor/qrcode-generator.js', 'js/app.js'];
+  /* the QR reader is only for the staff scanner: fetch it after the page is up, so it never slows the first view */
+  function later() { setTimeout(function () { load('js/vendor/jsqr.js').catch(function () {}); }, 1500); }
+  function started() { if (document.readyState === 'complete') window.dispatchEvent(new Event('load')); later(); }
 
   if (cfg.DATA_MODE === 'supabase') {
-    seq(['js/vendor/supabase-2.120.0.js', 'js/platform/supabase-backend.js', 'js/platform/ee-sync.js'])
+    seq(['js/vendor/supabase-2.120.0.js', 'js/platform/supabase-backend.js', 'js/platform/order-bell.js', 'js/platform/ee-sync.js'])
       .then(function () { return window.EE_BOOT || { ok: false }; })
       .then(function (boot) { if (window.EE_SYNC) EE_SYNC.pre(boot); return seq(app).then(function () { if (window.EE_SYNC) EE_SYNC.post(boot); started(); }); })
       .catch(function (e) { console.error('[E+E]', e); seq(app).then(started); });

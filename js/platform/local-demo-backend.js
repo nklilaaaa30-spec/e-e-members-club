@@ -83,7 +83,7 @@
   if (!uid) { uid = 'demo-' + rid(); localStorage.setItem(UID, uid); }
   var user = {
     id: function () { return Promise.resolve(uid); },
-    canEdit: function () { return Promise.resolve(!!cfg.DEMO_STAFF || localStorage.getItem('ee_demo_staff') === '1'); }
+    canEdit: function () { return Promise.resolve(!!cfg.DEMO_STAFF || localStorage.getItem('ee_demo_staff') === '1' || (typeof S !== 'undefined' && !!S.role)); }
   };
 
   window.addEventListener('storage', function (e) { if (e.key === KEY) { try { store = JSON.parse(e.newValue) || {}; } catch (x) {} notify(); } });
